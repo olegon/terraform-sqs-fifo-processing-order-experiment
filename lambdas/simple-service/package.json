@@ -1,0 +1,16 @@
+{
+  "name": "simple-service",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "AWS_REGION=us-east-1 DYNAMODB_TABLE_NAME=terraform-dynamodb-transactional-outbox-simple-table node main.mjs",
+    "test": "node --test | tap"
+  },
+  "keywords": [],
+  "author": "Leandro Gonçalves de Oliveira <olegon.main@gmail.com>",
+  "license": "MIT",
+  "description": "",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.940.0"
+  }
+}
