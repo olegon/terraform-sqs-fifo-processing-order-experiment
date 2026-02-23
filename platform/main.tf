@@ -1,7 +1,7 @@
 terraform {
   backend "s3" {
     bucket         = "105029661252-terraform-backend"
-    key            = "olegon/terraform-dynamodb-transactional-outbox/platform.tfstate"
+    key            = "olegon/terraform-sqs-fifo-processing-order/platform.tfstate"
     dynamodb_table = "105029661252-terraform-backend"
     region         = "us-east-1"
   }

@@ -1,9 +1,9 @@
 {
-  "name": "simple-service",
+  "name": "simple-stream",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "AWS_REGION=us-east-1 DYNAMODB_TABLE_NAME=terraform-dynamodb-transactional-outbox-simple-table node main.mjs",
+    "start": "AWS_REGION=us-east-1 node main.mjs",
     "test": "node --test | tap"
   },
   "keywords": [],
@@ -11,6 +11,6 @@
   "license": "MIT",
   "description": "",
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.940.0"
+    "@aws-sdk/client-dynamodb": "^3.996.0"
   }
 }

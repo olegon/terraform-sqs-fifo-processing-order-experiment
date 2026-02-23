@@ -1,8 +1,8 @@
-module "lambda_simple_service" {
+module "lambda_simple_producer" {
   source  = "terraform-aws-modules/lambda/aws"
   version = ">= 8, < 9"
 
-  function_name = "terraform-dynamodb-transactional-outbox-simple-service"
+  function_name = "terraform-sqs-fifo-processing-order-simple-producer"
   handler       = "index.handler"
   runtime       = "nodejs24.x"
   publish       = true
@@ -11,29 +11,22 @@ module "lambda_simple_service" {
   memory_size = 128
 
   source_path = [
-    "../lambdas/simple-service/index.mjs"
+    "../lambdas/simple-producer/index.mjs"
   ]
 
   environment_variables = {
-    "DYNAMODB_TABLE_NAME" = aws_dynamodb_table.simple_table.name
+    "QUEUE_URL" = aws_sqs_queue.siple_fifo_queue.url
   }
-
-  # allowed_triggers = {
-  #   PeriodicRule = {
-  #     principal  = "events.amazonaws.com"
-  #     source_arn = aws_cloudwatch_event_rule.periodic_rule.arn
-  #   }
-  # }
 
   cloudwatch_logs_retention_in_days = 7
   cloudwatch_logs_log_group_class   = "INFREQUENT_ACCESS"
 }
 
-module "lambda_simple_stream_processor" {
+module "lambda_simple_consumer" {
   source  = "terraform-aws-modules/lambda/aws"
   version = ">= 8, < 9"
 
-  function_name = "terraform-dynamodb-transactional-outbox-simple-stream-processor"
+  function_name = "terraform-sqs-fifo-processing-order-simple-consumer"
   handler       = "index.handler"
   runtime       = "nodejs24.x"
   publish       = true
@@ -42,53 +35,32 @@ module "lambda_simple_stream_processor" {
   memory_size = 128
 
   source_path = [
-    "../lambdas/simple-stream-processor/index.mjs"
+    "../lambdas/simple-consumer/index.mjs"
   ]
 
-  environment_variables = {
-    "SNS_EVENTS_TOPIC_ARN" = aws_sns_topic.simple_topic.arn
-  }
-
   event_source_mapping = {
-    dynamodb_stream = {
-      event_source_arn                   = aws_dynamodb_table.simple_table.stream_arn
+    sqs_queue = {
+      event_source_arn                   = aws_sqs_queue.siple_fifo_queue.arn
       starting_position                  = "LATEST"
       maximum_batching_window_in_seconds = 15
-      #   destination_arn_on_failure = aws_sqs_queue.failure.arn
-      # filter_criteria = {
-      #   pattern = jsonencode({
-      #     eventName = ["MODIFY"]
-      #     dynamodb = {
-      #       NewImage = {
-      #         "eventA" = {
-      #           S = [{ exists = true}]
-      #         }
-      #         "eventB" = {
-      #           S = [{ exists = true}]
-      #         }
-      #       }
-      #     }
-      #   })
-      # }
     }
   }
 
   allowed_triggers = {
-    dynamodb_stream = {
-      principal  = "dynamodb.amazonaws.com"
-      source_arn = aws_dynamodb_table.simple_table.stream_arn
+    sqs_queue = {
+      principal  = "sqs.amazonaws.com"
+      source_arn = aws_sqs_queue.siple_fifo_queue.arn
     }
   }
 
   cloudwatch_logs_retention_in_days = 7
-  # cloudwatch_logs_log_group_class   = "INFREQUENT_ACCESS"
-  cloudwatch_logs_log_group_class = "STANDARD"
+  cloudwatch_logs_log_group_class   = "INFREQUENT_ACCESS"
 
   attach_policy_json = true
-  policy_json        = data.aws_iam_policy_document.lambda_simples_processor_additional_policies.json
+  policy_json        = data.aws_iam_policy_document.lambda_simple_consumer.json
 }
 
-data "aws_iam_policy_document" "lambda_simples_processor_additional_policies" {
+data "aws_iam_policy_document" "lambda_simple_consumer" {
   statement {
     effect = "Allow"
 
