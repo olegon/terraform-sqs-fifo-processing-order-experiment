@@ -4,6 +4,9 @@ const { AWS_REGION, DYNAMODB_TABLE_NAME } = process.env;
 
 const dynamodbClient = new DynamoDBClient({ region: AWS_REGION });
 
+// For better readability of logs
+console.debug = () => {};
+
 export const handler = async (event) => {
     try {
         console.info('event: %o', event);
@@ -17,69 +20,52 @@ export const handler = async (event) => {
     catch (e) {
         console.error(e);
 
-        return null;
+        throw e;
     }
 };
 
 async function internalHandler(event) {
-    // const userInDatabase = await findUser('user-123');
+    for (const record of event.Records) {
+        const messageBody = JSON.parse(record.body);
 
-    const userCreated = await saveUserAndPublishEvents(
-        {
-            username: 'user-123',
-            email: 'user123@example.com'
-        },
-        [
-            {
-                id: 'b71e9587-bb33-42a7-93a0-03f9d27e9164',
-                partitionKey: 'user-123',
-                type: 'UserCreated',
-                payload: {
-                    username: 'user-123',
-                    email: 'user123@example.com'
-                }
-            }
-        ]
-    );
+        console.info('messageBody: %o', messageBody);
 
-    console.info('userCreated: %o', userCreated);
+        if (messageBody.shouldFail) {
+            throw new Error('Message processing failed');
+        }
+        
+        const findEventResponse = await findEventCollection(messageBody.userId);
 
-    const userUpdated = await saveUserAndPublishEvents(
-        {
-            ...userCreated,
-            email: 'user123+example@example.com'
-        },
-        [
-            {
-                id: 'db875223-ada1-4b9a-95c9-3e74f74ba8084',
-                partitionKey: 'user-123',
-                type: 'UserUpdated',
-                payload: {
-                    username: 'user-123',
-                    email: 'user123+example@example.com'
-                }
-            }
-        ]
-    );
+        console.info('findEventResponse: %o', findEventResponse);
 
-    console.info('userUpdated: %o', userUpdated);
+        const saveEventResponse = await saveEventCollection({
+            userId: messageBody.userId,
+            rawEvents: findEventResponse
+                ? [...findEventResponse.rawEvents, messageBody]
+                : [messageBody],
+            version: findEventResponse
+                ? findEventResponse.version
+                : 0
+        });
 
+        console.info('saveEventResponse: %o', saveEventResponse);
+    }
+    
     return null;
 }
 
-async function saveUserAndPublishEvents(user, events = []) {
-    const currentVersion = user.version || 0;
+async function saveEventCollection(eventCollection) {
+    const currentVersion = eventCollection.version || 0;
     const nextVersion = currentVersion + 1;
 
     const putItemCommand = new PutItemCommand({
         TableName: DYNAMODB_TABLE_NAME,
         Item: {
-            pk: { S: `USER#${user.username}` },
-            sk: { S: `USER#${user.username}` },
-            username: { S: user.username },
-            email: { S: user.email },
-            version: { N: `${nextVersion}` },
-            events: { S: JSON.stringify(events) }
+            pk: { S: `USER#${eventCollection.userId}` },
+            sk: { S: `USER#${eventCollection.userId}` },
+            userId: { S: eventCollection.userId },
+            rawEvents: { S: JSON.stringify(eventCollection.rawEvents, null, 4) },
+            version: { N: `${nextVersion}` }
         },
         ConditionExpression: 'attribute_not_exists(pk) OR version = :expectedVersion',
         ExpressionAttributeValues: {
@@ -94,17 +80,17 @@ async function saveUserAndPublishEvents(user, events = []) {
     console.debug('putItemResponse: %o', putItemResponse);
 
     return {
-        ...user,
+        ...eventCollection,
         version: nextVersion
     }
 }
 
-async function findUser(username) {
+async function findEventCollection(userId) {
     const getItemCommand = new GetItemCommand({
         TableName: DYNAMODB_TABLE_NAME,
         Key: {
-            pk: { S: `USER#${username}` },
-            sk: { S: `USER#${username}` }
+            pk: { S: `USER#${userId}` },
+            sk: { S: `USER#${userId}` }
         }
     });
 
@@ -117,8 +103,8 @@ async function findUser(username) {
     if (getItemResponse.Item == null) return null;
 
     return {
-        username: getItemResponse.Item.username.S,
-        name: getItemResponse.Item.name.S,
+        userId: getItemResponse.Item.userId.S,
+        rawEvents: JSON.parse(getItemResponse.Item.rawEvents.S),
         version: parseInt(getItemResponse.Item.version.N, 10)
     };
 }

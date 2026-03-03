@@ -1,10 +1,9 @@
 {
-  "name": "simple-stream",
+  "name": "simple-consumer",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "AWS_REGION=us-east-1 node main.mjs",
-    "test": "node --test | tap"
+    "start": "AWS_REGION=us-east-1 DYNAMODB_TABLE_NAME=terraform-sqs-fifo-processing-order-simple-table node main.mjs"
   },
   "keywords": [],
   "author": "Leandro Gonçalves de Oliveira <olegon.main@gmail.com>",

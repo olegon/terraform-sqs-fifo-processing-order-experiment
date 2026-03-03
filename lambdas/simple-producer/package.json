@@ -1,16 +1,16 @@
 {
-  "name": "simple-service",
+  "name": "simple-producer",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "AWS_REGION=us-east-1 DYNAMODB_TABLE_NAME=terraform-dynamodb-transactional-outbox-simple-table node main.mjs",
-    "test": "node --test | tap"
+    "start": "AWS_REGION=us-east-1 SQS_QUEUE_URL=https://sqs.us-east-1.amazonaws.com/105029661252/terraform-sqs-fifo-processing-order.fifo DYNAMODB_TABLE_NAME=terraform-sqs-fifo-processing-order-simple-table node main.mjs"
   },
   "keywords": [],
   "author": "Leandro Gonçalves de Oliveira <olegon.main@gmail.com>",
   "license": "MIT",
   "description": "",
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1000.0",
     "@aws-sdk/client-sqs": "^3.996.0"
   }
 }

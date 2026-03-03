@@ -7,7 +7,7 @@ module "lambda_simple_producer" {
   runtime       = "nodejs24.x"
   publish       = true
 
-  timeout     = 300
+  timeout     = 900
   memory_size = 128
 
   source_path = [
@@ -15,11 +15,43 @@ module "lambda_simple_producer" {
   ]
 
   environment_variables = {
-    "QUEUE_URL" = aws_sqs_queue.siple_fifo_queue.url
+    "DYNAMODB_TABLE_NAME" = aws_dynamodb_table.simple_table.name
+    "SQS_QUEUE_URL" = aws_sqs_queue.siple_fifo_queue.url
   }
 
   cloudwatch_logs_retention_in_days = 7
   cloudwatch_logs_log_group_class   = "INFREQUENT_ACCESS"
+
+  attach_policy_json = true
+  policy_json        = data.aws_iam_policy_document.lambda_simple_producer.json
+}
+
+data "aws_iam_policy_document" "lambda_simple_producer" {
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sqs:GetQueueAttributes",
+      "sqs:SendMessage"
+    ]
+
+    resources = [
+      aws_sqs_queue.siple_fifo_queue.arn
+    ]
+  }
+
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:Query"
+    ]
+
+    resources = [
+      aws_dynamodb_table.simple_table.arn
+    ]
+  }
 }
 
 module "lambda_simple_consumer" {
@@ -31,25 +63,21 @@ module "lambda_simple_consumer" {
   runtime       = "nodejs24.x"
   publish       = true
 
-  timeout     = 300
+  timeout     = 30
   memory_size = 128
 
   source_path = [
     "../lambdas/simple-consumer/index.mjs"
   ]
 
-  event_source_mapping = {
-    sqs_queue = {
-      event_source_arn                   = aws_sqs_queue.siple_fifo_queue.arn
-      starting_position                  = "LATEST"
-      maximum_batching_window_in_seconds = 15
-    }
+  environment_variables = {
+    "DYNAMODB_TABLE_NAME" = aws_dynamodb_table.simple_table.name
   }
 
-  allowed_triggers = {
+  event_source_mapping = {
     sqs_queue = {
-      principal  = "sqs.amazonaws.com"
-      source_arn = aws_sqs_queue.siple_fifo_queue.arn
+      event_source_arn = aws_sqs_queue.siple_fifo_queue.arn
+      batch_size       = 1
     }
   }
 
@@ -65,14 +93,13 @@ data "aws_iam_policy_document" "lambda_simple_consumer" {
     effect = "Allow"
 
     actions = [
-      "dynamodb:DescribeStream",
-      "dynamodb:GetRecords",
-      "dynamodb:GetShardIterator",
-      "dynamodb:ListStreams"
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+      "sqs:DeleteMessage"
     ]
 
     resources = [
-      aws_dynamodb_table.simple_table.stream_arn
+      aws_sqs_queue.siple_fifo_queue.arn
     ]
   }
 
@@ -80,11 +107,14 @@ data "aws_iam_policy_document" "lambda_simple_consumer" {
     effect = "Allow"
 
     actions = [
-      "sns:Publish",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:GetItem",
+      "dynamodb:Query"
     ]
 
     resources = [
-      aws_sns_topic.simple_topic.arn
+      aws_dynamodb_table.simple_table.arn
     ]
   }
 }

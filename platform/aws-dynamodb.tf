@@ -1,5 +1,5 @@
 resource "aws_dynamodb_table" "simple_table" {
-  name = "terraform-dynamodb-transactional-outbox-simple-table"
+  name = "terraform-sqs-fifo-processing-order-simple-table"
 
   attribute {
     name = "pk"
@@ -15,7 +15,4 @@ resource "aws_dynamodb_table" "simple_table" {
   range_key = "sk"
 
   billing_mode = "PAY_PER_REQUEST"
-
-  stream_enabled   = true
-  stream_view_type = "NEW_AND_OLD_IMAGES"
 }
